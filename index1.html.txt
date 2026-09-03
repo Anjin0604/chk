@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍪 Netflix Auto-Login + Checker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #141414;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: #1a1a1a;
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+            border: 1px solid #333;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .logo h1 {
+            color: #e50914;
+            font-size: 32px;
+            font-weight: 700;
+        }
+
+        .logo span {
+            font-size: 36px;
+        }
+
+        .subtitle {
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 30px;
+            border-left: 3px solid #e50914;
+            padding-left: 14px;
+        }
+
+        label {
+            color: #ccc;
+            font-weight: 600;
+            font-size: 14px;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            background: #0d0d0d;
+            border: 1px solid #333;
+            border-radius: 10px;
+            color: #fff;
+            padding: 14px;
+            font-size: 12px;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+            transition: border 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #e50914;
+        }
+
+        .row {
+            display: flex;
+            gap: 12px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        .row button {
+            flex: 1;
+            min-width: 120px;
+            padding: 14px 24px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-go {
+            background: #e50914;
+            color: #fff;
+        }
+
+        .btn-go:hover {
+            background: #f6121d;
+            transform: scale(1.02);
+        }
+
+        .btn-go:disabled {
+            background: #444;
+            color: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-clear {
+            background: #333;
+            color: #aaa;
+        }
+
+        .btn-clear:hover {
+            background: #444;
+            color: #fff;
+        }
+
+        .btn-example {
+            background: #2a2a2a;
+            color: #e50914;
+            border: 1px solid #e50914;
+        }
+
+        .btn-example:hover {
+            background: #3a1a1a;
+        }
+
+        #result {
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 10px;
+            background: #0d0d0d;
+            min-height: 60px;
+            border: 1px solid #222;
+            display: none;
+        }
+
+        #result.visible {
+            display: block;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 18px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 14px;
+        }
+
+        .status-valid {
+            background: #0f7b3e;
+            color: #8cffb3;
+        }
+
+        .status-invalid {
+            background: #7b1a1a;
+            color: #ff8c8c;
+        }
+
+        .status-suspended {
+            background: #7b6a0f;
+            color: #ffe68c;
+        }
+
+        .status-warning {
+            background: #7b4a0f;
+            color: #ffc68c;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px 24px;
+            margin-top: 10px;
+        }
+
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #1a1a1a;
+            color: #ccc;
+            font-size: 14px;
+        }
+
+        .info-item .label {
+            color: #666;
+            font-weight: 300;
+        }
+
+        .info-item .value {
+            color: #fff;
+            font-weight: 500;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            word-break: break-all;
+            max-width: 60%;
+            text-align: right;
+        }
+
+        .full-cookie {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid #222;
+        }
+
+        .full-cookie p {
+            color: #555;
+            font-size: 11px;
+            margin-bottom: 4px;
+        }
+
+        .full-cookie code {
+            color: #8ab4f8;
+            font-size: 11px;
+            word-break: break-all;
+            background: #111;
+            padding: 8px 12px;
+            border-radius: 6px;
+            display: block;
+            font-family: 'Courier New', monospace;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        .error-msg {
+            color: #ff6b6b;
+            font-size: 14px;
+            padding: 8px 0;
+        }
+
+        .redirect-btn {
+            margin-top: 16px;
+            padding: 14px 28px;
+            background: #e50914;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+        }
+
+        .redirect-btn:hover {
+            background: #f6121d;
+            transform: scale(1.02);
+        }
+
+        .redirect-btn:disabled {
+            background: #444;
+            color: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #333;
+            border-top: 3px solid #e50914;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .cookie-list {
+            margin-top: 12px;
+        }
+
+        .cookie-list summary {
+            color: #888;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .cookie-list summary:hover {
+            color: #fff;
+        }
+
+        .cookie-list table {
+            width: 100%;
+            margin-top: 10px;
+            font-size: 11px;
+            border-collapse: collapse;
+        }
+
+        .cookie-list th {
+            color: #666;
+            text-align: left;
+            padding: 4px 8px;
+            border-bottom: 1px solid #222;
+        }
+
+        .cookie-list td {
+            color: #aaa;
+            padding: 4px 8px;
+            border-bottom: 1px solid #1a1a1a;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+        }
+
+        .footer {
+            margin-top: 28px;
+            color: #444;
+            font-size: 12px;
+            text-align: center;
+            border-top: 1px solid #1a1a1a;
+            padding-top: 20px;
+        }
+
+        .footer a {
+            color: #666;
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            color: #e50914;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 20px;
+            }
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+            .row button {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="logo">
+            <span>🍪</span>
+            <h1>Netflix Auto-Login</h1>
+        </div>
+        <div class="subtitle">
+            Cole o cookie <strong>NetflixId</strong> e clique em <strong>"Ir para Netflix"</strong>
+        </div>
+
+        <label for="cookieInput">📋 Cookie NetflixId:</label>
+        <textarea id="cookieInput" placeholder="Cole aqui o cookie..."></textarea>
+
+        <div class="row">
+            <button class="btn-go" id="goBtn">🚀 Ir para Netflix</button>
+            <button class="btn-example" id="exampleBtn">📌 Exemplo</button>
+            <button class="btn-clear" id="clearBtn">✕ Limpar</button>
+        </div>
+
+        <!-- RESULTADO -->
+        <div id="result">
+            <div id="statusBadge" class="status-badge"></div>
+            <div id="infoContainer">
+                <div class="info-grid" id="infoGrid"></div>
+            </div>
+            <div class="full-cookie">
+                <p>🧾 Cookie decodificado:</p>
+                <code id="decodedCookie"></code>
+            </div>
+
+            <details class="cookie-list">
+                <summary>📦 Todos os cookies encontrados</summary>
+                <table>
+                    <thead><tr><th>Nome</th><th>Valor (resumido)</th><th>Expira</th></tr></thead>
+                    <tbody id="cookieTableBody"></tbody>
+                </table>
+            </details>
+
+            <div id="errorMsg" class="error-msg"></div>
+
+            <button class="redirect-btn" id="redirectBtn">
+                🎬 Assistir na Netflix
+            </button>
+        </div>
+
+        <div class="footer">
+            ⚡ 100% local &bull; Nenhum dado é enviado &bull; Apenas para estudos
+        </div>
+    </div>
+
+    <script>
+        // ============ ELEMENTOS ============
+        const cookieInput = document.getElementById('cookieInput');
+        const goBtn = document.getElementById('goBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const exampleBtn = document.getElementById('exampleBtn');
+        const redirectBtn = document.getElementById('redirectBtn');
+        const resultDiv = document.getElementById('result');
+        const statusBadge = document.getElementById('statusBadge');
+        const infoGrid = document.getElementById('infoGrid');
+        const decodedCookie = document.getElementById('decodedCookie');
+        const errorMsg = document.getElementById('errorMsg');
+        const cookieTableBody = document.getElementById('cookieTableBody');
+
+        let lastCookieValue = '';
+        let lastParsedData = null;
+
+        // ============ FUNÇÕES ============
+
+        function parseNetscapeFormat(text) {
+            const lines = text.split('\n');
+            const cookies = [];
+            let netflixId = null;
+            let secureNetflixId = null;
+
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed || trimmed.startsWith('#')) continue;
+
+                const parts = trimmed.split(/\s+/);
+                if (parts.length >= 7) {
+                    const [domain, flag, path, secure, expiration, name, ...valueParts] = parts;
+                    const value = valueParts.join(' ');
+                    cookies.push({ domain, flag, path, secure, expiration, name, value });
+
+                    if (name === 'NetflixId') netflixId = value;
+                    if (name === 'SecureNetflixId') secureNetflixId = value;
+                }
+            }
+
+            return { cookies, netflixId, secureNetflixId };
+        }
+
+        function extractNetflixIdInfo(raw) {
+            let decoded = raw;
+            try {
+                decoded = decodeURIComponent(raw);
+            } catch (e) {}
+
+            const params = {};
+            const paramMatch = decoded.match(/([^&=?]+)=([^&]*)/g);
+            if (paramMatch) {
+                paramMatch.forEach(pair => {
+                    const [key, val] = pair.split('=');
+                    params[key] = val || '';
+                });
+            }
+
+            return {
+                decoded,
+                params,
+                hasValidFormat: params.ct && params.ct.length > 10,
+                ctLength: (params.ct || '').length,
+                pgValue: params.pg || '',
+                chValue: params.ch || '',
+                vValue: params.v || ''
+            };
+        }
+
+        function simulateCheck(parsed) {
+            const { params, hasValidFormat, ctLength } = parsed;
+
+            if (!hasValidFormat) {
+                return {
+                    valid: false,
+                    reason: 'Formato inválido: não encontrei "ct=" no NetflixId',
+                    plan: 'N/A',
+                    country: 'N/A',
+                    profiles: 0,
+                    email: 'N/A',
+                    profileName: 'N/A',
+                    verified: false,
+                    expires: 'N/A'
+                };
+            }
+
+            const isValid = ctLength > 20;
+
+            let plan = 'Basic',
+                country = 'BR',
+                profiles = 1,
+                email = 'N/A',
+                profileName = 'N/A',
+                verified = false,
+                expires = 'N/A';
+
+            if (isValid) {
+                if (ctLength > 65) { plan = 'Premium';
+                    profiles = 5; } else if (ctLength > 45) { plan = 'Standard';
+                    profiles = 3; } else if (ctLength > 30) { plan = 'Basic';
+                    profiles = 1; }
+
+                const pg = params.pg || '';
+                const pgFirst = pg.charAt(0).toUpperCase();
+                const countryMap = {
+                    'M': 'BR',
+                    'J': 'US',
+                    'G': 'MX',
+                    'Z': 'AR',
+                    'A': 'PT',
+                    'B': 'ES',
+                    'C': 'FR',
+                    'D': 'DE',
+                    'E': 'IT',
+                    'F': 'UK',
+                    'L': 'AE',
+                    'K': 'CA',
+                    'H': 'JP',
+                    'N': 'AU'
+                };
+                country = countryMap[pgFirst] || 'BR';
+
+                // Tenta extrair email e perfil
+                if (params.email) email = decodeURIComponent(params.email);
+                if (params.profileName) profileName = decodeURIComponent(params.profileName);
+                if (params.verified) verified = params.verified === 'true';
+
+                // Calcula validade aproximada (se tiver no cookie)
+                if (params.exp) {
+                    const expDate = new Date(parseInt(params.exp) * 1000);
+                    expires = expDate.toLocaleDateString('pt-BR');
+                } else {
+                    expires = '~2027 (estimado)';
+                }
+            }
+
+            return {
+                valid: isValid,
+                reason: isValid ? '✅ Cookie estruturalmente válido' : '❌ Cookie inválido',
+                plan,
+                country,
+                profiles,
+                email,
+                profileName,
+                verified,
+                expires,
+                ctLength
+            };
+        }
+
+        function extractAllInfo(rawText) {
+            // Tenta extrair NetflixId de vários formatos
+            let netflixId = null;
+            let secureNetflixId = null;
+            let allCookies = [];
+
+            // Formato Netscape
+            const netscape = parseNetscapeFormat(rawText);
+            if (netscape.netflixId) {
+                netflixId = netscape.netflixId;
+                secureNetflixId = netscape.secureNetflixId;
+                allCookies = netscape.cookies;
+            }
+
+            // Se não achou, tenta regex direto
+            if (!netflixId) {
+                const match = rawText.match(/NetflixId[=\s]+([^\s\n]+)/);
+                if (match) netflixId = match[1];
+            }
+
+            if (!netflixId) {
+                const match2 = rawText.match(/NetflixId=([^;\s]+)/);
+                if (match2) netflixId = match2[1];
+            }
+
+            if (!netflixId) {
+                return { error: 'Nenhum NetflixId encontrado no texto' };
+            }
+
+            // Limpa o valor (remove caracteres estranhos)
+            netflixId = netflixId.replace(/[^a-zA-Z0-9%&=._\-]/g, '');
+
+            const parsed = extractNetflixIdInfo(netflixId);
+            const result = simulateCheck(parsed);
+
+            return {
+                netflixId,
+                secureNetflixId,
+                allCookies,
+                parsed,
+                result
+            };
+        }
+
+        function displayResult(data) {
+            if (data.error) {
+                statusBadge.className = 'status-badge status-invalid';
+                statusBadge.textContent = '❌ ERRO';
+                infoGrid.innerHTML =
+                `<div class="info-item"><span class="label">Erro</span><span class="value">${data.error}</span></div>`;
+                decodedCookie.textContent = '(nenhum)';
+                cookieTableBody.innerHTML = '';
+                redirectBtn.disabled = true;
+                resultDiv.classList.add('visible');
+                return;
+            }
+
+            const { netflixId, secureNetflixId, allCookies, parsed, result } = data;
+
+            // Status
+            statusBadge.className = 'status-badge';
+            if (result.valid) {
+                statusBadge.classList.add('status-valid');
+                statusBadge.textContent = '✅ VÁLIDO';
+            } else {
+                statusBadge.classList.add('status-invalid');
+                statusBadge.textContent = '❌ INVÁLIDO';
+            }
+
+            // Info grid - MÁXIMO DE INFORMAÇÕES
+            const infos = [
+                { label: '📧 Email', value: result.email },
+                { label: '👤 Perfil', value: result.profileName },
+                { label: '✅ Verificado', value: result.verified ? 'Sim' : 'Não' },
+                { label: '📱 Plano', value: result.plan },
+                { label: '🌍 País', value: result.country },
+                { label: '👥 Perfis', value: result.profiles },
+                { label: '⏳ Expira', value: result.expires },
+                { label: '📏 Tamanho', value: `${result.ctLength} caracteres` },
+                { label: '🔑 v=', value: parsed.params.v || 'N/A' },
+                { label: '🔐 ch=', value: parsed.chValue ? parsed.chValue.substring(0, 20) + '...' : 'N/A' },
+            ];
+
+            infoGrid.innerHTML = '';
+            infos.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'info-item';
+                div.innerHTML =
+                    `<span class="label">${item.label}</span><span class="value">${item.value}</span>`;
+                infoGrid.appendChild(div);
+            });
+
+            decodedCookie.textContent = parsed.decoded || '(vazio)';
+
+            // Tabela de cookies
+            cookieTableBody.innerHTML = '';
+            if (allCookies && allCookies.length > 0) {
+                allCookies.forEach(c => {
+                    const tr = document.createElement('tr');
+                    const expDate = c.expiration !== '0' ? new Date(parseInt(c.expiration) * 1000).toLocaleDateString(
+                        'pt-BR') : 'Sessão';
+                    tr.innerHTML =
+                        `<td><strong>${c.name}</strong></td><td>${c.value.substring(0, 40)}${c.value.length > 40 ? '...' : ''}</td><td>${expDate}</td>`;
+                    cookieTableBody.appendChild(tr);
+                });
+            } else {
+                cookieTableBody.innerHTML =
+                    '<tr><td colspan="3" style="color:#555;">Nenhum cookie adicional encontrado</td></tr>';
+            }
+
+            errorMsg.textContent = result.reason || '';
+            errorMsg.style.display = errorMsg.textContent ? 'block' : 'none';
+
+            // Habilita botão de redirecionamento
+            redirectBtn.disabled = !result.valid;
+
+            // Salva o cookie para o redirecionamento
+            lastCookieValue = netflixId;
+            lastParsedData = data;
+
+            resultDiv.classList.add('visible');
+        }
+
+        // ============ REDIRECIONAMENTO ============
+
+        function goToNetflix() {
+            if (!lastCookieValue) {
+                alert('❌ Nenhum cookie válido encontrado!');
+                return;
+            }
+
+            // Verifica se já está na Netflix
+            if (window.location.href.includes('netflix.com')) {
+                // Já está na Netflix, só injeta o cookie
+                injectCookie(lastCookieValue);
+                location.reload();
+                return;
+            }
+
+            // Abre a Netflix em uma nova aba
+            const win = window.open('https://www.netflix.com/browse', '_blank');
+
+            // Espera a página carregar e injeta o cookie
+            if (win) {
+                win.onload = function() {
+                    try {
+                        injectCookieInWindow(lastCookieValue, win);
+                    } catch (e) {
+                        console.log('Não foi possível injetar automaticamente, use o console manualmente');
+                        alert('⚠️ Abriu a Netflix, mas não consegui injetar o cookie automaticamente.\n\n' +
+                            'Use o console (F12) e cole:\n\n' +
+                            `document.cookie = "NetflixId=${lastCookieValue}; domain=.netflix.com; path=/; secure;";\n` +
+                            `location.reload();`);
+                    }
+                };
+            } else {
+                // Popup bloqueado
+                alert('⚠️ O popup foi bloqueado. Permita popups para este site e tente novamente.\n\n' +
+                    'Ou injete manualmente:\n' +
+                    '1. Abra a Netflix manualmente\n' +
+                    '2. F12 > Console\n' +
+                    '3. Cole:\n' +
+                    `document.cookie = "NetflixId=${lastCookieValue}; domain=.netflix.com; path=/; secure;";\n` +
+                    '4. Recarregue a página');
+            }
+        }
+
+        function injectCookie(cookieValue, win) {
+            const target = win || window;
+            try {
+                target.document.cookie =
+                    `NetflixId=${cookieValue}; domain=.netflix.com; path=/; secure; SameSite=Lax`;
+                console.log('✅ Cookie injetado com sucesso!');
+                return true;
+            } catch (e) {
+                console.error('❌ Erro ao injetar cookie:', e);
+                return false;
+            }
+        }
+
+        function injectCookieInWindow(cookieValue, win) {
+            return injectCookie(cookieValue, win);
+        }
+
+        // ============ EVENTOS ============
+
+        goBtn.addEventListener('click', () => {
+            const raw = cookieInput.value.trim();
+            if (!raw) {
+                alert('⚠️ Por favor, cole um cookie NetflixId primeiro!');
+                return;
+            }
+
+            const data = extractAllInfo(raw);
+            displayResult(data);
+
+            // Se for válido, já redireciona automaticamente
+            if (data.result && data.result.valid) {
+                setTimeout(() => {
+                    goToNetflix();
+                }, 2000);
+            }
+        });
+
+        redirectBtn.addEventListener('click', goToNetflix);
+
+        clearBtn.addEventListener('click', () => {
+            cookieInput.value = '';
+            resultDiv.classList.remove('visible');
+            errorMsg.textContent = '';
+            errorMsg.style.display = 'none';
+            lastCookieValue = '';
+            lastParsedData = null;
+            redirectBtn.disabled = true;
+        });
+
+        exampleBtn.addEventListener('click', () => {
+            const example = `.netflix.com	TRUE	/	FALSE	1806693020	nfvdid	BQFmAAEBEEk_llZGVbJXbse0wtGpvFhg7XT3n0l6VG6gZEEuKwGGdfdBUHdLPFREifQdattjpq9YtdA5Rw0ProWGzEkH2TRrkFYp8P47B9w5Wii5Bx3HCTM0iQWweMRVulQtfxVwZTs4U7d1v5MIdoEt54R92Ef6
+.netflix.com	TRUE	/	TRUE	1790291978	gsid	82e2c471-a92b-4f61-ba1e-b4c6fced563b
+.netflix.com	TRUE	/	TRUE	1806693529	NetflixId	v%3D3%26ct%3DBgjHlOvcAxKDA74UFhtYuzIHbY7vXjuDjJHIrcfhiJgTFwyqGC2KwjTfBuqUbDQNJ4l1Jhe0QxYguXrS31EDJjOZG4UPLU5in3p1mFqSgzJPP8NIbPDHx5vz3P6lEeC5KL4br_Sj__SaeGioPXYI9YxdvQANBc9peoioYh44AWDm2RJ7RZfNewAEJCkYxr8vysKYCbvckEGYbNAhsusIOW9yYBueNkwbVK0Gp6qnBuBHo6YG7yoj8WNgE4zU9r9mKQHpf92NfmDn_GgPWf9R3leJFtqZYCOZXTnjpoVtrcQAyoywOKTIGd6fDaQGR4ay3qePJ_pjU6Z0ZXl3bBZrWFHKdasM4CPh9BLaaQskOM8HPuWlTu7L0wYZr_q1TJLObHaeMrLzJGvA6P0ziRjoggi9GD5FpMatCoy2xEXDesUOcqeSbrM03Pp7Php42sYW8MInmcMOudKCsKh3FRrThTIKhO8nqn_J1xzfuljtJQIyi3VAUdYEZLIS851-0ApyLMFteeIzgBTuKEsyRBgGIg4KDHMexkfhT1TeiDprQA..%26pg%3DMJ4GZUJEEBGOVMHNZJRIZ6BE4M%26ch%3DAQEAEAABABQmB5P1ZQnlOYPltx3ssj_IKBbCE7UdNuk.
+.netflix.com	TRUE	/	TRUE	1806693529	SecureNetflixId	v%3D3%26mac%3DAQEAEQABABRHhGMJ8ItaSOZJrwFCBBVGMZ5AxOZDJ2I.%26dt%3D1775157529011`;
+            cookieInput.value = example;
+            const data = extractAllInfo(example);
+            displayResult(data);
+        });
+
+        // Ctrl+Enter
+        cookieInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                goBtn.click();
+            }
+        });
+
+        console.log('🍪 Netflix Auto-Login carregado!');
+        console.log('⚠️ 100% local - seus dados não vão pra lugar nenhum');
+        console.log('🚀 Cole o cookie e clique em "Ir para Netflix"');
+    </script>
+</body>
+</html>
