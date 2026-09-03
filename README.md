@@ -6,6 +6,8 @@ Verifica até 5.000 endereços por análise: formato, provedor provável, regist
 
 O site não solicita senhas, não tenta acessar caixas postais e não envia mensagens. Formato válido e MX ativo indicam que o domínio recebe e-mails, mas não comprovam que uma caixa individual existe.
 
+Também aceita linhas no formato `email:texto`. Somente o endereço antes do primeiro `:` é analisado; todo o restante é descartado e nunca aparece no resultado ou no CSV.
+
 ## Publicar
 
 Em **Settings → Pages**, selecione **GitHub Actions** como origem. O fluxo incluído publicará o `index.html` automaticamente.
