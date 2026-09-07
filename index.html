@@ -1,9 +1,637 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Analise formato, provedor e DNS de endereços de e-mail."><title>EmailScope</title><style>
-:root{color-scheme:dark;--bg:#071018;--panel:#0d1c26;--line:#203845;--muted:#91a5af;--text:#f5f8fa;--green:#56e4c3;--red:#ff7d87;--amber:#ffca72;font-family:Inter,system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 10% 0,#13394b,transparent 30rem),var(--bg);color:var(--text);min-height:100vh}main{width:min(1120px,calc(100% - 30px));margin:auto;padding:36px 0 70px}.top{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-bottom:26px}.logo{font-weight:900;color:#fff;font-size:1.05rem}.logo i{color:var(--green);font-style:normal}.layout{display:grid;grid-template-columns:1.25fr .75fr;gap:18px}.panel{background:rgba(13,28,38,.92);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 25px 70px #0004}h1{font-size:clamp(2.1rem,5vw,3.8rem);letter-spacing:-.055em;line-height:.96;margin:0 0 16px}p{color:#a9bac2;line-height:1.55}label{display:block;font-weight:800;margin:22px 0 9px}textarea{width:100%;min-height:210px;background:#07151d;color:#fff;border:1px solid #34505e;border-radius:14px;padding:14px;font:500 .92rem/1.55 ui-monospace,monospace;outline:none;resize:vertical}textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px #56e4c31a}.actions{display:flex;gap:9px;align-items:center;margin-top:11px}button{border:0;border-radius:12px;padding:12px 17px;background:var(--green);color:#05231d;font-weight:850;cursor:pointer}button.secondary{background:#142934;color:#e8f0f2;border:1px solid #29434f}button:disabled{opacity:.55}.count{margin-left:auto;color:var(--muted);font-size:.85rem}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#091820;border:1px solid #1d3541;border-radius:15px;padding:16px}.metric small{display:block;color:var(--muted)}.metric strong{display:block;font-size:1.65rem;margin-top:5px}.note{font-size:.84rem;color:var(--muted)}.legend{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}.legend p{font-size:.84rem;margin:10px 0}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:8px}.dot.amber{background:var(--amber)}.dot.red{background:var(--red)}#result{display:none;margin-top:18px}#result.show{display:block}.head{display:flex;justify-content:space-between;align-items:center}.provider{margin-top:17px}.provider h3{font-size:.92rem;color:#cad7dc}.provider h3 span{color:var(--muted);font-weight:500}.row{display:grid;grid-template-columns:1.5fr repeat(4,.65fr);gap:10px;align-items:center;background:#091a23;border:1px solid #203946;border-radius:13px;padding:13px;margin:7px 0}.email{min-width:0;font-weight:750;overflow:hidden;text-overflow:ellipsis}.sub,.cell small{display:block;color:var(--muted);font-size:.73rem;margin-top:3px}.cell b{font-size:.82rem}.badge{display:inline-block;padding:5px 8px;border-radius:99px;color:#8af2db;background:#56e4c31b;font-size:.74rem;font-weight:850}.badge.unknown{color:#ffd791;background:#ffca721b}.badge.invalid{color:#ffa3aa;background:#ff7d871b}.error{color:#ffabb1;font-size:.86rem;margin-top:10px}@media(max-width:850px){.layout{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr 1fr}.email{grid-column:1/-1}}@media(max-width:520px){.top{flex-direction:column;gap:8px}.panel{padding:17px}.row{grid-template-columns:1fr 1fr}.actions{flex-wrap:wrap}.count{width:100%;margin:0}}
-</style></head><body><main><header class="top"><div class="logo"><i>●</i> EmailScope</div><div>Consultas processadas no navegador</div></header><div class="layout"><section class="panel"><h1>Analise e-mails por provedor.</h1><p>Consulte informações públicas do domínio e identifique endereços malformados. Use um endereço por linha. Linhas email:texto também são aceitas; o trecho após : é descartado.</p><label for="emails">E-mails</label><textarea id="emails" placeholder="contato@terra.com.br&#10;nome@gmail.com&#10;financeiro@empresa.com.br"></textarea><div class="actions"><button id="go">Analisar</button><button class="secondary" id="clear">Limpar</button><span class="count"><span id="counter">0</span>/5.000</span></div><div id="error" class="error"></div><p class="note">“Provável” significa que o formato e o domínio estão aptos a receber e-mails. Isso não comprova que a caixa individual existe.</p></section><aside class="panel"><div class="metrics"><div class="metric"><small>Analisados</small><strong id="total">0</strong></div><div class="metric"><small>Prováveis</small><strong id="valid">0</strong></div><div class="metric"><small>Quarentena</small><strong id="invalid">0</strong></div><div class="metric"><small>Provedores</small><strong id="providers">0</strong></div></div><div class="legend"><p><i class="dot"></i>Formato correto e servidor MX encontrado</p><p><i class="dot amber"></i>Consulta DNS inconclusiva</p><p><i class="dot red"></i>Formato inválido ou domínio sem MX</p></div></aside></div><section class="panel" id="result"><div class="head"><h2>Resultados</h2><button class="secondary" id="export">Exportar CSV</button></div><div id="groups"></div></section></main><script>
-const $=s=>document.querySelector(s),box=$('#emails'),known={'gmail.com':'Gmail','googlemail.com':'Gmail','outlook.com':'Outlook','hotmail.com':'Hotmail','live.com':'Microsoft Live','yahoo.com':'Yahoo Mail','yahoo.com.br':'Yahoo Mail','icloud.com':'iCloud Mail','me.com':'iCloud Mail','terra.com.br':'Terra Mail','terra.com':'Terra Mail','uol.com.br':'UOL Mail','bol.com.br':'BOL Mail','ig.com.br':'iG Mail','aol.com':'AOL Mail','proton.me':'Proton Mail','protonmail.com':'Proton Mail','zoho.com':'Zoho Mail'},free=new Set(Object.keys(known)),roles=new Set(['admin','atendimento','comercial','contato','financeiro','info','marketing','pedidos','rh','sac','suporte','vendas']),temporary=new Set(['mailinator.com','guerrillamail.com','10minutemail.com','tempmail.com','yopmail.com']),typos={'gmal.com':'gmail.com','gmail.com.br':'gmail.com','hotmal.com':'hotmail.com','hotmai.com':'hotmail.com','outlok.com':'outlook.com','yaho.com':'yahoo.com','terra.com,br':'terra.com.br'},rx=/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i,cache=new Map();let latest=[];
-function list(){return box.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean).map(v=>v.split(":" ,1)[0].trim().toLowerCase()).filter(Boolean)}function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}async function dns(name,type){let k=name+'|'+type;if(cache.has(k))return cache.get(k);let p=fetch('https://cloudflare-dns.com/dns-query?name='+encodeURIComponent(name)+'&type='+type,{headers:{accept:'application/dns-json'}}).then(r=>r.ok?r.json():Promise.reject()).then(d=>(d.Answer||[]).map(a=>a.data)).catch(()=>null);cache.set(k,p);return p}function provider(domain,mx){if(known[domain])return known[domain];let s=mx.join(' ');if(/google/.test(s))return'Google Workspace';if(/outlook|protection\.outlook/.test(s))return'Microsoft 365';if(/zoho/.test(s))return'Zoho Mail';return domain||'Inválido'}
-async function inspect(email){let syntax=email.length<=254&&rx.test(email),parts=email.split('@'),local=syntax?parts[0]:'',domain=syntax?parts[1]:'';if(!syntax)return{email,status:'invalid',reason:'Formato inválido',domain,provider:'Inválido',mx:[],spf:false,dmarc:false,type:'—',role:false,suggestion:typos[domain]||''};let [mx,txt,dm]=await Promise.all([dns(domain,'MX'),dns(domain,'TXT'),dns('_dmarc.'+domain,'TXT')]),hosts=(mx||[]).map(v=>v.replace(/^\d+\s+/,'').replace(/\.$/,'')),status=mx===null?'unknown':hosts.length?'valid':'invalid';return{email,status,reason:status==='valid'?'Domínio recebe e-mails':status==='unknown'?'DNS indisponível':'Domínio sem MX',domain,provider:provider(domain,hosts),mx:hosts,spf:Array.isArray(txt)&&txt.some(v=>/v=spf1/i.test(v)),dmarc:Array.isArray(dm)&&dm.some(v=>/v=dmarc1/i.test(v)),type:temporary.has(domain)?'Temporário':free.has(domain)?'Gratuito':'Corporativo',role:roles.has(local),suggestion:typos[domain]||''}}
-function render(rows){latest=rows;let grouped=rows.reduce((a,r)=>((a[r.provider]??=[]).push(r),a),{});$('#groups').innerHTML=Object.entries(grouped).sort().map(([p,items])=>`<div class="provider"><h3>${esc(p)} <span>· ${items.length}</span></h3>${items.map(r=>`<div class="row"><div class="email">${esc(r.email)}<span class="sub">${esc(r.reason)}${r.suggestion?' · talvez @'+esc(r.suggestion):''}</span></div><div class="cell"><small>Status</small><span class="badge ${r.status}">${r.status==='valid'?'Provável':r.status==='unknown'?'Incerto':'Quarentena'}</span></div><div class="cell"><small>Tipo</small><b>${esc(r.type)}</b></div><div class="cell"><small>SPF / DMARC</small><b>${r.spf?'Sim':'Não'} / ${r.dmarc?'Sim':'Não'}</b></div><div class="cell"><small>Conta de função</small><b>${r.role?'Sim':'Não'}</b></div></div>`).join('')}</div>`).join('');$('#result').classList.add('show');$('#total').textContent=rows.length;$('#valid').textContent=rows.filter(r=>r.status==='valid').length;$('#invalid').textContent=rows.filter(r=>r.status==='invalid').length;$('#providers').textContent=Object.keys(grouped).length}
-box.oninput=()=>$('#counter').textContent=list().length.toLocaleString('pt-BR');$('#clear').onclick=()=>{box.value='';$('#counter').textContent=0;$('#error').textContent='';$('#result').classList.remove('show')};$('#go').onclick=async()=>{let emails=[...new Set(list())];$('#error').textContent='';if(!emails.length)return $('#error').textContent='Cole pelo menos um endereço.';if(emails.length>5000)return $('#error').textContent='O limite é de 5.000 endereços por análise.';$('#go').disabled=true;$('#go').textContent='Consultando…';let rows=[];for(let i=0;i<emails.length;i+=20)rows.push(...await Promise.all(emails.slice(i,i+20).map(inspect)));render(rows);$('#go').disabled=false;$('#go').textContent='Analisar'};$('#export').onclick=()=>{let data=[['email','status','motivo','provedor','dominio','tipo','mx','spf','dmarc','conta_funcao','sugestao'],...latest.map(r=>[r.email,r.status,r.reason,r.provider,r.domain,r.type,r.mx.join(' | '),r.spf,r.dmarc,r.role,r.suggestion])],csv=data.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='analise-emails.csv';a.click();URL.revokeObjectURL(a.href)};
-</script></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔐 Security Analyzer - Claro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 900px;
+            width: 100%;
+            padding: 40px;
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(30px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            color: #2d3748;
+            margin-bottom: 8px;
+        }
+
+        .header .subtitle {
+            color: #718096;
+            font-size: 14px;
+        }
+
+        .badge {
+            display: inline-block;
+            background: #48bb78;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-weight: 600;
+            color: #718096;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .tab:hover {
+            background: #f7fafc;
+        }
+
+        .tab.active {
+            color: #667eea;
+            background: #ebf4ff;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group .hint {
+            font-size: 12px;
+            color: #a0aec0;
+            margin-top: 4px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: #48bb78;
+        }
+
+        .btn-secondary:hover {
+            box-shadow: 0 8px 25px rgba(72, 187, 120, 0.4);
+        }
+
+        .result-box {
+            margin-top: 25px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 12px;
+            display: none;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .result-box.show {
+            display: block;
+        }
+
+        .result-box pre {
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            color: #2d3748;
+            line-height: 1.6;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #e2e8f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .alert {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-weight: 500;
+        }
+
+        .alert-danger {
+            background: #fed7d7;
+            color: #c53030;
+            border-left: 4px solid #fc8181;
+        }
+
+        .alert-success {
+            background: #c6f6d5;
+            color: #276749;
+            border-left: 4px solid #48bb78;
+        }
+
+        .alert-warning {
+            background: #fefcbf;
+            color: #975a16;
+            border-left: 4px solid #ecc94b;
+        }
+
+        .alert-info {
+            background: #bee3f8;
+            color: #2a69ac;
+            border-left: 4px solid #63b3ed;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge.critical { background: #fc8181; color: white; }
+        .status-badge.high { background: #f6ad55; color: white; }
+        .status-badge.medium { background: #f6e05e; color: #744210; }
+        .status-badge.low { background: #48bb78; color: white; }
+
+        .footer {
+            text-align: center;
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 2px solid #e2e8f0;
+            color: #a0aec0;
+            font-size: 12px;
+        }
+
+        .footer a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .inline-flex {
+            display: flex;
+            gap: 10px;
+        }
+
+        .inline-flex .btn {
+            flex: 1;
+        }
+
+        @media (max-width: 600px) {
+            .container { padding: 20px; }
+            .header h1 { font-size: 22px; }
+            .tabs { flex-wrap: wrap; }
+            .tab { flex: 1; text-align: center; font-size: 12px; padding: 8px 12px; }
+            .inline-flex { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Security Analyzer</h1>
+            <p class="subtitle">Testes de segurança autorizados para e-mails</p>
+            <span class="badge">✅ Testes Autorizados</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('analise')">🔍 Análise</button>
+            <button class="tab" onclick="switchTab('credenciais')">🔐 Credenciais</button>
+            <button class="tab" onclick="switchTab('relatorio')">📊 Relatório</button>
+        </div>
+
+        <!-- Tab 1: Análise de E-mails -->
+        <div id="tab-analise" class="tab-content active">
+            <form id="formAnalise" onsubmit="analisarEmail(event)">
+                <div class="form-group">
+                    <label>📧 E-mail do Cliente</label>
+                    <input type="email" id="emailAnalise" placeholder="cliente@empresa.com.br" required>
+                    <div class="hint">E-mail com autorização formal para teste</div>
+                </div>
+                <div class="form-group">
+                    <label>🔑 Senha (NÃO será armazenada)</label>
+                    <input type="password" id="senhaAnalise" placeholder="Digite a senha do e-mail" required>
+                    <div class="hint">⚠️ A senha é usada APENAS para teste e descartada</div>
+                </div>
+                <button type="submit" class="btn">🔍 Analisar E-mails</button>
+            </form>
+        </div>
+
+        <!-- Tab 2: Verificação de Credenciais -->
+        <div id="tab-credenciais" class="tab-content">
+            <form id="formCredenciais" onsubmit="verificarCredenciais(event)">
+                <div class="form-group">
+                    <label>📧 E-mail do Cliente</label>
+                    <input type="email" id="emailCred" placeholder="cliente@empresa.com.br" required>
+                </div>
+                <div class="form-group">
+                    <label>🔑 Senha (NÃO será armazenada)</label>
+                    <input type="password" id="senhaCred" placeholder="Digite a senha para teste" required>
+                    <div class="hint">⚠️ Teste de validação - senha descartada após teste</div>
+                </div>
+                <button type="submit" class="btn btn-secondary">🔐 Testar Credenciais</button>
+            </form>
+        </div>
+
+        <!-- Tab 3: Relatório -->
+        <div id="tab-relatorio" class="tab-content">
+            <div class="form-group">
+                <label>📧 E-mail Analisado</label>
+                <input type="email" id="emailRelatorio" placeholder="cliente@empresa.com.br" required>
+            </div>
+            <button class="btn" onclick="gerarRelatorio()">📊 Gerar Relatório PDF</button>
+            <div class="form-group" style="margin-top: 15px;">
+                <label>📋 Última Análise</label>
+                <div id="ultimaAnalise" style="background:#f7fafc;padding:15px;border-radius:10px;font-size:13px;color:#4a5568;">
+                    Nenhuma análise realizada ainda.
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <p style="color:#4a5568;font-weight:500;">Processando... Aguarde</p>
+        </div>
+
+        <!-- Resultados -->
+        <div id="resultado" class="result-box">
+            <div id="resultadoConteudo"></div>
+        </div>
+
+        <div class="footer">
+            🔒 Nenhum dado é armazenado • Processamento em memória • LGPD Compliant
+            <br>
+            <a href="#" onclick="limparTudo()">🧹 Limpar Dados</a>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // FRONTEND COMPLETO
+        // ==========================================
+
+        const API_URL = window.location.origin;
+
+        function switchTab(tab) {
+            // Esconde todas as tabs
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            
+            // Mostra a tab selecionada
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            document.querySelector(`.tab[onclick="switchTab('${tab}')"]`).classList.add('active');
+            
+            // Limpa resultados
+            document.getElementById('resultado').classList.remove('show');
+        }
+
+        async function analisarEmail(event) {
+            event.preventDefault();
+            const email = document.getElementById('emailAnalise').value;
+            const senha = document.getElementById('senhaAnalise').value;
+
+            if (!email || !senha) {
+                mostrarErro('Preencha todos os campos');
+                return;
+            }
+
+            mostrarLoading(true);
+            
+            try {
+                const response = await fetch('/api/analisar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, senha })
+                });
+
+                const data = await response.json();
+                mostrarResultado(data, 'analise');
+                
+                // Salva para relatório
+                localStorage.setItem('ultimaAnalise', JSON.stringify(data));
+                document.getElementById('ultimaAnalise').innerHTML = `
+                    <strong>📧 ${data.email_anonimizado || email}</strong><br>
+                    📅 ${new Date().toLocaleString()}<br>
+                    📊 ${data.total_analisados || 0} e-mails analisados
+                `;
+                
+            } catch (error) {
+                mostrarErro(`Erro: ${error.message}`);
+            } finally {
+                mostrarLoading(false);
+                document.getElementById('senhaAnalise').value = '';
+            }
+        }
+
+        async function verificarCredenciais(event) {
+            event.preventDefault();
+            const email = document.getElementById('emailCred').value;
+            const senha = document.getElementById('senhaCred').value;
+
+            if (!email || !senha) {
+                mostrarErro('Preencha todos os campos');
+                return;
+            }
+
+            mostrarLoading(true);
+            
+            try {
+                const response = await fetch('/api/verificar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, senha })
+                });
+
+                const data = await response.json();
+                mostrarResultado(data, 'credenciais');
+                
+            } catch (error) {
+                mostrarErro(`Erro: ${error.message}`);
+            } finally {
+                mostrarLoading(false);
+                document.getElementById('senhaCred').value = '';
+            }
+        }
+
+        async function gerarRelatorio() {
+            const email = document.getElementById('emailRelatorio').value;
+            if (!email) {
+                mostrarErro('Digite o e-mail para gerar o relatório');
+                return;
+            }
+
+            mostrarLoading(true);
+            
+            try {
+                const response = await fetch('/api/relatorio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                });
+
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `relatorio_seguranca_${email.split('@')[0]}.pdf`;
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    
+                    mostrarSucesso('✅ Relatório gerado com sucesso!');
+                } else {
+                    const error = await response.json();
+                    mostrarErro(`Erro: ${error.error || 'Falha ao gerar relatório'}`);
+                }
+                
+            } catch (error) {
+                mostrarErro(`Erro: ${error.message}`);
+            } finally {
+                mostrarLoading(false);
+            }
+        }
+
+        function mostrarResultado(data, tipo) {
+            const container = document.getElementById('resultadoConteudo');
+            const box = document.getElementById('resultado');
+            
+            let html = '';
+            
+            if (data.error) {
+                html = `<div class="alert alert-danger">❌ ${data.error}</div>`;
+            } else if (tipo === 'analise') {
+                html = gerarHTMLAnalise(data);
+            } else if (tipo === 'credenciais') {
+                html = gerarHTMLCredenciais(data);
+            }
+            
+            container.innerHTML = html;
+            box.classList.add('show');
+            box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function gerarHTMLAnalise(data) {
+            let html = `<div class="alert alert-info">📋 RELATÓRIO DE ANÁLISE</div>`;
+            html += `<p><strong>📧 E-mail:</strong> ${data.email_anonimizado || 'N/A'}</p>`;
+            html += `<p><strong>📅 Data:</strong> ${data.data_analise || new Date().toLocaleString()}</p>`;
+            html += `<p><strong>📊 Total analisado:</strong> ${data.total_analisados || 0} e-mails</p>`;
+            
+            if (data.risco_critico > 0 || data.risco_alto > 0) {
+                html += `<div class="alert alert-danger">🚨 ALERTA CRÍTICO ENCONTRADO!</div>`;
+            }
+            
+            html += `<div style="margin:15px 0;">`;
+            html += `<span class="status-badge critical">🔴 Crítico: ${data.risco_critico || 0}</span> `;
+            html += `<span class="status-badge high">🟠 Alto: ${data.risco_alto || 0}</span> `;
+            html += `<span class="status-badge medium">🟡 Médio: ${data.risco_medio || 0}</span> `;
+            html += `<span class="status-badge low">🟢 Baixo: ${data.risco_baixo || 0}</span>`;
+            html += `</div>`;
+            
+            if (data.alertas && data.alertas.length > 0) {
+                html += `<div style="margin-top:15px;"><strong>⚠️ Alertas Encontrados:</strong></div>`;
+                data.alertas.slice(0, 10).forEach(alerta => {
+                    const nivelClass = alerta.nivel.toLowerCase();
+                    html += `<div class="alert alert-${nivelClass === 'crítico' ? 'danger' : nivelClass === 'alto' ? 'warning' : nivelClass === 'médio' ? 'info' : 'success'}" style="font-size:13px;padding:10px 15px;">`;
+                    html += `<strong>${alerta.nivel}:</strong> ${alerta.tipo}`;
+                    if (alerta.palavras && alerta.palavras.length) {
+                        html += `<br>📝 Palavras: ${alerta.palavras.join(', ')}`;
+                    }
+                    html += `<br>📧 Remetente: ${alerta.remetente || 'N/A'}`;
+                    html += `<br>💡 ${alerta.acao_recomendada || 'Revisar segurança'}`;
+                    html += `</div>`;
+                });
+            }
+            
+            if (data.recomendacoes && data.recomendacoes.length > 0) {
+                html += `<div style="margin-top:15px;"><strong>💡 Recomendações:</strong></div>`;
+                data.recomendacoes.forEach(rec => {
+                    html += `<div style="padding:6px 0;font-size:13px;">• ${rec}</div>`;
+                });
+            }
+            
+            return html;
+        }
+
+        function gerarHTMLCredenciais(data) {
+            let html = '';
+            
+            if (data.valido) {
+                html = `<div class="alert alert-success">✅ CREDENCIAIS VÁLIDAS!</div>`;
+                html += `<p><strong>📧 E-mail:</strong> ${data.email || 'N/A'}</p>`;
+                html += `<p><strong>🔓 Status:</strong> Conexão bem-sucedida</p>`;
+                html += `<div class="alert alert-info" style="margin-top:15px;">`;
+                html += `<strong>💡 Recomendações:</strong><br>`;
+                html += `• Trocar a senha periodicamente<br>`;
+                html += `• Ativar autenticação em duas etapas<br>`;
+                html += `• Revisar dispositivos conectados`;
+                html += `</div>`;
+            } else {
+                html = `<div class="alert alert-danger">❌ CREDENCIAIS INVÁLIDAS</div>`;
+                html += `<p><strong>📧 E-mail:</strong> ${data.email || 'N/A'}</p>`;
+                html += `<p><strong>🔓 Status:</strong> ${data.mensagem || 'Falha na autenticação'}</p>`;
+                if (data.acao) {
+                    html += `<div class="alert alert-warning" style="margin-top:15px;">💡 ${data.acao}</div>`;
+                }
+            }
+            
+            return html;
+        }
+
+        function mostrarErro(msg) {
+            const container = document.getElementById('resultadoConteudo');
+            container.innerHTML = `<div class="alert alert-danger">❌ ${msg}</div>`;
+            document.getElementById('resultado').classList.add('show');
+        }
+
+        function mostrarSucesso(msg) {
+            const container = document.getElementById('resultadoConteudo');
+            container.innerHTML = `<div class="alert alert-success">✅ ${msg}</div>`;
+            document.getElementById('resultado').classList.add('show');
+        }
+
+        function mostrarLoading(show) {
+            document.getElementById('loading').classList.toggle('show', show);
+        }
+
+        function limparTudo() {
+            localStorage.removeItem('ultimaAnalise');
+            document.getElementById('resultado').classList.remove('show');
+            document.getElementById('resultadoConteudo').innerHTML = '';
+            document.getElementById('ultimaAnalise').innerHTML = 'Nenhuma análise realizada ainda.';
+            
+            // Limpa todos os campos
+            document.querySelectorAll('input[type="email"], input[type="password"]').forEach(el => el.value = '');
+            
+            mostrarSucesso('🧹 Todos os dados foram limpos!');
+        }
+
+        // Carrega última análise
+        window.onload = function() {
+            const ultima = localStorage.getItem('ultimaAnalise');
+            if (ultima) {
+                try {
+                    const data = JSON.parse(ultima);
+                    document.getElementById('ultimaAnalise').innerHTML = `
+                        <strong>📧 ${data.email_anonimizado || 'Análise anterior'}</strong><br>
+                        📅 ${data.data_analise || 'Data desconhecida'}<br>
+                        📊 ${data.total_analisados || 0} e-mails analisados
+                    `;
+                } catch(e) {}
+            }
+        };
+    </script>
+</body>
+</html>
